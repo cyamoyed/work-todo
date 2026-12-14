@@ -105,6 +105,12 @@ lastActionAt(e) = max(e.updatedAt, e.deletedAt || '')
 
 删除项目 = 墓碑化项目 + 解绑其任务（`projectId → null`），不删任务（`design/ANTI-AI.md` 约定）。
 
+### 4.5 归档与自动归档（additive，无版本门禁）
+
+任务另有 `shelvedAt`（搁置）/ `archivedAt`（归档）两个互斥的流转字段：完成自动脱离搁置；归档自动脱离搁置，完成不清归档。旧载荷读入自动补 `null`，沿用 shelvedAt 先例不 bump `SCHEMA_VERSION`（字段在 `normalizeTask` 白名单内，随导出/同步载荷透传）。
+
+「自动归档」是本地扫描，偏好存 `work-todo.archive.v1`（`{ enabled, days }`，仅本机、不进同步载荷，默认关闭）。开启后，已完成任务的 `completedAt` 超过保留时长（7/30/90 天，默认 30 天）即被扫描批量盖 `archivedAt` 戳；时机为开机数据就绪后一次 + 应用常驻期间每小时一次。动作走常规补丁路径（`updatedAt` bump），随 LWW 正常同步到其他设备；扫描只挑未归档任务，多端各自扫描天然幂等，不会重复盖章。
+
 ---
 
 ## 5. 同步协议

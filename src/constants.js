@@ -15,6 +15,13 @@ export const AI_KEY = 'work-todo.ai.v1';
 export const AI_TIMEOUT_MS = 12000;
 // 送 AI 的拖入原文截断上限（正文仍存全量原文，BODY_TEXT_MAX 预算兜底）
 export const AI_TEXT_MAX = 2000;
+// 自动归档偏好（OpenAI 密钥同款：仅存本机，不进导出/同步载荷）：
+// { enabled, days } — 已完成任务完成后超过 days 天自动移入「归档」视图
+export const ARCHIVE_KEY = 'work-todo.archive.v1';
+export const ARCHIVE_DAYS_DEFAULT = 30;
+export const ARCHIVE_DAY_OPTIONS = [7, 30, 90];
+// 自动归档的常驻扫描节拍：粒度是「天」，每小时一次绰绰有余
+export const ARCHIVE_SWEEP_MS = 60 * 60 * 1000;
 export const UPDATE_REPO = 'cyamoyed/work-todo';
 // 应用常驻期间的自动复查窗口：每 15 分钟查一次（ETag 命中 304 不占 GitHub API 配额）
 export const UPDATE_AUTO_CHECK_MS = 15 * 60 * 1000;

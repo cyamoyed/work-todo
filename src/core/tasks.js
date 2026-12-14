@@ -1,6 +1,7 @@
 /* work-todo — pure task normalization / factories (no DOM / no Vue) */
 
 import {
+  ARCHIVE_DAYS_DEFAULT,
   NOTES_MAX,
   REPEAT_LABELS,
   STATUS_LABELS,
@@ -103,6 +104,19 @@ export function isArchived(t) {
 export function applyArchivedPatch(value, now) {
   if (typeof value === 'string' && value) return value;
   return value ? now : null;
+}
+
+/** 自动归档候选：已完成、未归档、completedAt 超过 days 天的任务（纯函数，
+ *  now 可注入便于测试）。completedAt 由 normalize 保证 done 必有值，缺失按
+ *  不可判龄处理（不选）。归档动作本身走 store 的 archiveTasks（盖戳/bump
+ *  updatedAt/落盘/同步），这里只负责挑出集合。 */
+export function pickAutoArchiveTasks(tasks, opts = {}) {
+  const days = typeof opts.days === 'number' && opts.days > 0 ? opts.days : ARCHIVE_DAYS_DEFAULT;
+  const now = opts.now || new Date().toISOString();
+  const cutoff = new Date(new Date(now).getTime() - days * 86400000).toISOString();
+  return tasks.filter(
+    (t) => t && t.status === 'done' && !isArchived(t) && t.completedAt && t.completedAt <= cutoff
+  );
 }
 
 export function isValidTask(t) {

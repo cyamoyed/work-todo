@@ -99,9 +99,10 @@ work-todo/
 ## 数据
 
 - 存储：WebView 的 `localStorage`
-- 键名：`work-todo.tasks.v1`（任务）、`work-todo.projects.v1`（项目）、`work-todo.sync.v1`（同步会话）；界面偏好存 `sessionStorage` 的 `work-todo.ui.v1`；更新检查节流/退避时间戳与 ETag 缓存 `work-todo.update.v1`；主题设置 `work-todo.theme.v1`（`system`/`light`/`dark`，默认跟随系统）
+- 键名：`work-todo.tasks.v1`（任务）、`work-todo.projects.v1`（项目）、`work-todo.sync.v1`（同步会话）；界面偏好存 `sessionStorage` 的 `work-todo.ui.v1`；更新检查节流/退避时间戳与 ETag 缓存 `work-todo.update.v1`；主题设置 `work-todo.theme.v1`（`system`/`light`/`dark`，默认跟随系统）；自动归档偏好 `work-todo.archive.v1`（`{ enabled, days }`，仅存本机，不进导出/同步载荷）
 - 任务/项目为**软删除**：删除写入 `deletedAt` 墓碑（保留 30 天）以传播删除状态，界面只显示活数据
 - 数据版本：`SCHEMA_VERSION = 4`（v2 及以下自动补 `deletedAt: null`；v3 的 `notes` 备注自动迁移为 v4 图文正文的段落，`notes` 字段清空）
+- **自动归档**：设置「数据 → 自动归档」开启后，已完成的任务完成超过保留时长（7/30/90 天，默认 30 天）自动移入「归档」视图；开机数据就绪后扫描一次，应用常驻期间每小时扫描一次。归档动作更新任务 `updatedAt`，经多端同步正常传播（见 `docs/SYNC-DESIGN.md` §4.5）。
 - Windows/macOS 桌面包内数据独立于浏览器，各自持久化。
 
 ## 数据与备份

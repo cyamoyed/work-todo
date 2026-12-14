@@ -754,6 +754,56 @@ describe('e2e-ui (legacy behavior parity + SPA routing)', () => {
     expect(titles).toContain('keep-me');
   });
 
+  it('auto-archive: overdue done tasks sweep into 归档 on boot; sweep stays off by default', async () => {
+    await clearTasks();
+    await page.goto(BASE + '/#/done', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(50);
+    await addTask({ title: 'auto-arch-old', status: 'done' });
+    await addTask({ title: 'auto-arch-keep', status: 'done' });
+    let titles;
+
+    // 把其中一条的 completedAt 改到很久以前（原始 JSON 形状见归档字段契约）
+    await page.evaluate(() => {
+      const list = JSON.parse(localStorage.getItem('work-todo.tasks.v1'));
+      for (const t of list) {
+        if (t.title === 'auto-arch-old') t.completedAt = '2020-01-01T00:00:00.000Z';
+      }
+      localStorage.setItem('work-todo.tasks.v1', JSON.stringify(list));
+    });
+
+    // 默认关闭：不写偏好键，重启后超期任务仍在「已完成」
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(150);
+    expect(await page.locator('#nav-count-archive').textContent()).toBe('0');
+    titles = await page.locator('.task-title').allTextContents();
+    expect(titles).toContain('auto-arch-old');
+    expect(titles).toContain('auto-arch-keep');
+
+    // 写入开启偏好后重启：开机扫描把超期任务自动归档
+    await page.evaluate(() => {
+      localStorage.setItem('work-todo.archive.v1', JSON.stringify({ enabled: true, days: 30 }));
+    });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(150);
+    expect(await page.locator('#toast').textContent()).toContain('已自动归档 1 项');
+    expect(await page.locator('#nav-count-archive').textContent()).toBe('1');
+    titles = await page.locator('.task-title').allTextContents();
+    expect(titles).toEqual(['auto-arch-keep']);
+
+    // 归档视图可见，行内一键恢复
+    await page.locator('#nav [data-view="archive"]').click();
+    await page.waitForTimeout(60);
+    titles = await page.locator('.task-title').allTextContents();
+    expect(titles).toEqual(['auto-arch-old']);
+    await page
+      .locator('.task-card', { hasText: 'auto-arch-old' })
+      .locator('[aria-label="取消归档"]')
+      .click();
+    await page.waitForTimeout(60);
+    expect(await page.locator('.task-card').count()).toBe(0);
+    expect(await page.locator('#nav-count-archive').textContent()).toBe('0');
+  });
+
   it('console hygiene', async () => {
     expect(consoleErrors).toEqual([]);
   });

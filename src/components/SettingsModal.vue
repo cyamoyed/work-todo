@@ -44,6 +44,38 @@
       <h4 class="settings-sec-title">数据</h4>
       <div class="settings-row">
         <div class="settings-row-main">
+          <span class="settings-label">自动归档</span>
+          <span class="settings-desc">已完成的任务超过保留时长后移入「归档」</span>
+        </div>
+        <button
+          type="button"
+          id="btn-archive-toggle"
+          class="btn sm"
+          :aria-pressed="archiveOn"
+          @click="toggleAutoArchive"
+        >{{ archiveOn ? '已开启' : '已关闭' }}</button>
+      </div>
+      <div v-if="archiveOn" class="settings-row">
+        <div class="settings-row-main">
+          <span class="settings-label">保留时长</span>
+          <span class="settings-desc">完成后保留 N 天再自动归档</span>
+        </div>
+        <div class="theme-opts labeled" role="radiogroup" id="archive-days" aria-label="归档保留时长">
+          <button
+            v-for="d in ARCHIVE_DAY_OPTIONS"
+            :key="d"
+            type="button"
+            class="theme-option"
+            :data-value="d"
+            role="radio"
+            :aria-checked="archiveDays === d"
+            :class="{ active: archiveDays === d }"
+            @click="setArchiveDays(d)"
+          >{{ d }} 天</button>
+        </div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-row-main">
           <span class="settings-label">导出数据</span>
           <span class="settings-desc">下载全部任务与项目的 JSON 文件</span>
         </div>
@@ -144,6 +176,8 @@ import { updateState } from '../store/update.js';
 import { isTauri, isAutostartEnabled, setAutostart } from '../lib/tauri.js';
 import { syncState, syncStatusText } from '../store/sync.js';
 import { useAiStore } from '../store/ai.js';
+import { useAutoArchiveStore } from '../store/autoArchive.js';
+import { ARCHIVE_DAY_OPTIONS } from '../constants.js';
 
 const ui = useUiStore();
 const ai = useAiStore();
@@ -151,6 +185,29 @@ ai.init();
 const { doExport } = useTransfer();
 const { checkNow } = useUpdateCheck();
 const desktop = isTauri();
+
+/* —— 自动归档：偏好存 work-todo.archive.v1（store/autoArchive.js 持有） —— */
+const aa = useAutoArchiveStore();
+aa.init(); // idempotent — main.js 已初始化，组件测试独立挂载时兜底
+const archiveOn = computed(() => aa.state.enabled);
+const archiveDays = computed(() => aa.state.days);
+
+function toggleAutoArchive() {
+  aa.configure({ enabled: !aa.state.enabled });
+  if (aa.state.enabled) {
+    const n = aa.sweep();
+    ui.showToast(n > 0 ? `已开启，本次归档 ${n} 项` : '自动归档已开启');
+  } else {
+    ui.showToast('自动归档已关闭');
+  }
+}
+
+function setArchiveDays(days) {
+  if (days === aa.state.days) return;
+  aa.configure({ days });
+  const n = aa.sweep();
+  if (n > 0) ui.showToast(`已自动归档 ${n} 项`);
+}
 
 /* —— 开机自启动：状态存在 OS（注册表 / LaunchAgent），这里只读写它 —— */
 const autostartOn = ref(false);

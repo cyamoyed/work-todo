@@ -7,6 +7,7 @@ import { useTaskStore, onPersisted } from './store/tasks.js';
 import { useUiStore } from './store/ui.js';
 import { useThemeStore } from './store/theme.js';
 import { useAiStore } from './store/ai.js';
+import { useAutoArchiveStore } from './store/autoArchive.js';
 import { buildWorkTodoFacade } from './lib/facade.js';
 import { createBackupNow } from './lib/backup.js';
 import { isMac, isTauri } from './lib/tauri.js';
@@ -22,6 +23,8 @@ import { UPDATE_POLL_TICK_MS } from './constants.js';
 useThemeStore().init();
 const ai = useAiStore();
 ai.init();
+const autoArchive = useAutoArchiveStore();
+autoArchive.init();
 
 // macOS 原生红绿灯占位：挂载前给 <html> 打标，CSS 据此让位（styles.css .platform-mac）
 document.documentElement.classList.toggle('platform-mac', isMac());
@@ -73,6 +76,9 @@ window.workTodo = buildWorkTodoFacade();
 
 // Desktop bootstrap + notifications (legacy init tail).
 tasks.bootstrapDesktop().then(() => {
+  // 自动归档开机扫描：浏览器/桌面两条数据路径（localStorage / 桌面文件恢复）
+  // 在这里都已完成，基于最终数据扫一次；归档产生的变更随后随 scheduleSync 推送。
+  autoArchive.sweep();
   // Rolling backup of the restored state (desktop only, best-effort).
   createBackupNow(tasks.exportPayload());
   // A restore is a local change worth pushing (no-op without a sync session).
@@ -94,6 +100,8 @@ setTimeout(requestNotifyPermission, 800);
 setTimeout(() => notifyOverdue(tasks.state.tasks), 1200);
 // 到期提醒循环：有时间的任务前一小时/准点各一次，无时间的任务当天 17:00 汇总一次
 startReminderLoop(() => tasks.state.tasks);
+// 自动归档常驻循环：应用常驻期间每小时扫一次（开机扫描在上面 bootstrap 之后）
+autoArchive.startAutoArchiveLoop();
 
 // Update check: silent startup check, then re-check while the app stays open
 // (both windows in lib/update.js — success and failure alike reopen after
